@@ -69,3 +69,32 @@ test('paying flat no 102 in partially paid', async ({ homePage, flatsPage }) => 
     await homePage.summaryLink.click();
     await expect(homePage.pending).toHaveText('₹39,600');
 });
+
+test('the menu shows Monthly summary last', async ({ page, homePage }) => {
+  await expect(page.getByRole('navigation', { name: 'Pages' }).getByRole('link'))
+    .toHaveText(['Flats', 'Expenditure', 'Monthly summary']);
+});
+
+test('a payment records the date it was paid', async ({ homePage, flatsPage }) => {
+  await homePage.flatsLink.click();
+  await flatsPage.pay('103', undefined, '2025-01-15');
+
+  await expect(flatsPage.status('103')).toHaveText('Paid');
+  await expect(flatsPage.paidOn('103')).toHaveText('15 Jan 2025');
+});
+
+test('the print report has flats, expenditure and summary', async ({ page, homePage, flatsPage }) => {
+  await homePage.flatsLink.click();
+  await flatsPage.pay('101');
+
+  // Don't open the real print dialog during the test
+  await page.addInitScript(() => { window.print = () => {}; });
+  await page.getByRole('link', { name: '🖨 Print report' }).click();
+  const report = page;
+
+  await expect(report).toHaveURL(/print\.html$/);
+  await expect(report.getByRole('heading', { level: 2 })).toHaveText(['Flats', 'Expenditure', 'Monthly summary']);
+  await expect(report.locator('#r-flats tr')).toHaveCount(40);
+  await expect(report.locator('#r-collected')).toHaveText('₹1,000');
+  await expect(report.getByRole('heading', { name: 'Login' })).toHaveCount(0);
+});

@@ -102,9 +102,18 @@ td.num, th.num { text-align: end; }
 td input:user-invalid { border-color: var(--bad); }
 .pay { display: flex; gap: .4rem; }
 .pay input { inline-size: 6rem; min-inline-size: 0; }
+.pay input[type="date"] { inline-size: auto; }
 td details { display: inline-block; vertical-align: top; margin-inline-start: .5rem; font-size: .85rem; }
 td details ul { margin: .25rem 0 0; padding-inline-start: 1.1rem; }
 .empty { color: var(--muted); text-align: center; padding: 1rem; }
+a.button {
+  padding: .45rem .8rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  color: inherit;
+  text-decoration: none;
+}
+a.button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media print {
   header .who, nav.tabs, form, .toolbar button, td button, th:last-child, td:last-child { display: none; }
   body { background: #fff; color: #000; }

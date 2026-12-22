@@ -12,13 +12,14 @@
     <h1>🏢 Apartment Maintenance</h1>
     <div class="who">
       <span>Signed in as <strong id="name"></strong></span>
+      <a class="button" href="print.html">🖨 Print report</a>
       <button type="button" id="logout">Sign out</button>
     </div>
   </header>
   <nav class="tabs" hidden id="tabs" aria-label="Pages">
-    <a href="home.html">Monthly summary</a>
     <a href="flats.html" aria-current="page">Flats</a>
     <a href="expenses.html">Expenditure</a>
+    <a href="home.html">Monthly summary</a>
   </nav>
 
   <main hidden id="app">
@@ -37,7 +38,7 @@
       </div>
       <div class="scroll">
         <table>
-          <thead><tr><th>Flat</th><th>Owner / resident</th><th>Phone</th><th class="num">Due (₹)</th><th class="num">Paid (₹)</th><th class="num">Remaining (₹)</th><th>Status</th><th>Payment</th></tr></thead>
+          <thead><tr><th>Flat</th><th>Owner / resident</th><th>Phone</th><th class="num">Due (₹)</th><th class="num">Paid (₹)</th><th class="num">Remaining (₹)</th><th>Status</th><th>Paid on</th><th>Payment</th></tr></thead>
           <tbody id="flat-rows"></tbody>
         </table>
       </div>
@@ -59,7 +60,7 @@
       for (const f of state.flats) {
         const rec = paidMap[f.no];
         const { due, paid, remaining } = flatMoney(rec);
-        const status = remaining === 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
+        const status = flatStatus({ paid, remaining });
         if (filter !== 'all' && filter !== status) continue;
         const tr = document.createElement('tr');
         tr.append(cell('td', f.no));
@@ -96,9 +97,12 @@
         tr.append(cell('td', remaining.toLocaleString('en-IN'), 'num'));
 
         const statusTd = document.createElement('td');
-        const label = { paid: 'Paid', partial: 'Partial', unpaid: 'Unpaid' }[status];
-        statusTd.append(cell('span', label, `badge ${status}`));
+        statusTd.append(cell('span', STATUS_LABEL[status], `badge ${status}`));
         tr.append(statusTd);
+
+        // Date of the latest payment (all dates are in History)
+        const lastPay = rec?.items.at(-1);
+        tr.append(cell('td', lastPay ? fmtDate(lastPay.date) : '—', 'paid-on'));
 
         const payTd = document.createElement('td');
         if (remaining > 0) {
@@ -112,16 +116,22 @@
           amt.required = true;
           amt.value = remaining;
           amt.setAttribute('aria-label', `Amount to pay for flat ${f.no}`);
+          const date = document.createElement('input');
+          date.type = 'date';
+          date.required = true;
+          date.max = todayStr();                 // a payment can't be in the future
+          date.value = todayStr();
+          date.setAttribute('aria-label', `Payment date for flat ${f.no}`);
           const pay = cell('button', 'Pay');
           pay.type = 'submit';
           form.addEventListener('submit', (ev) => {
             ev.preventDefault();
             state.payments[month] ??= {};
             const r = (state.payments[month][f.no] ??= { due: state.fee, items: [] });
-            r.items.push({ amt: Number(amt.value), date: todayStr() });
+            r.items.push({ amt: Number(amt.value), date: date.value });
             save(); render();
           });
-          form.append(amt, pay);
+          form.append(amt, date, pay);
           payTd.append(form);
         }
         if (rec?.items.length) {
@@ -135,7 +145,7 @@
           const det = document.createElement('details');
           det.append(cell('summary', `History (${rec.items.length})`));
           const ul = document.createElement('ul');
-          for (const it of rec.items) ul.append(cell('li', `₹${it.amt.toLocaleString('en-IN')} on ${it.date || 'earlier'}`));
+          for (const it of rec.items) ul.append(cell('li', `₹${it.amt.toLocaleString('en-IN')} on ${fmtDate(it.date)}`));
           det.append(ul);
           payTd.append(undo, det);
         }

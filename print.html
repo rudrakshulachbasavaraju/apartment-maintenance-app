@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Report · Apartment Maintenance</title>
+  <link rel="stylesheet" href="app.css">
+  <style>
+    /* The report shows every row: no scroll boxes */
+    .report table { font-size: .9rem; }
+    .report th { position: static; }
+    .report h2 { break-after: avoid; }
+    .report tr { break-inside: avoid; }
+    .report-head p { margin: .25rem 0 0; color: var(--muted); }
+    @media print {
+      .no-print { display: none !important; }
+      main { padding: 0; }
+      section { box-shadow: none; padding: 0; }
+      .card { border-color: #999; padding: .5rem .75rem; }
+      .card strong { font-size: 1.1rem; }
+      /* all five summary cards on one row, kept together on one page */
+      .cards { grid-template-columns: repeat(5, 1fr); gap: .5rem; }
+      .report section:last-child { break-inside: avoid; }
+      .report th, .report td { padding: .2rem .5rem; }
+      .badge { padding: 0; }
+      /* the shared print rule hides the last column; the report has no button column */
+      .report th:last-child, .report td:last-child { display: table-cell; }
+    }
+  </style>
+</head>
+<body>
+  <main hidden id="app" class="report">
+    <div class="toolbar no-print">
+      <button class="primary" type="button" id="print">🖨 Print</button>
+      <a class="button" href="home.html">← Back to the app</a>
+    </div>
+
+    <section class="report-head">
+      <h1 style="margin:0;font-size:1.4rem">🏢 Apartment Maintenance report: <span id="r-month"></span></h1>
+      <p>Printed on <span id="r-printed"></span> by <span id="r-user"></span></p>
+    </section>
+
+    <section aria-labelledby="r-flats-h">
+      <h2 id="r-flats-h">Flats</h2>
+      <table>
+        <thead><tr><th>Flat</th><th>Owner / resident</th><th>Phone</th><th class="num">Due (₹)</th><th class="num">Paid (₹)</th><th class="num">Remaining (₹)</th><th>Status</th><th>Paid on</th></tr></thead>
+        <tbody id="r-flats"></tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="r-exp-h">
+      <h2 id="r-exp-h">Expenditure</h2>
+      <table>
+        <thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Amount (₹)</th></tr></thead>
+        <tbody id="r-exp"></tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="r-sum-h">
+      <h2 id="r-sum-h">Monthly summary</h2>
+      <div class="cards">
+        <div class="card"><small>Expected</small><strong id="r-expected"></strong></div>
+        <div class="card"><small>Collected</small><strong class="good" id="r-collected"></strong></div>
+        <div class="card"><small>Pending</small><strong class="bad" id="r-pending"></strong><small id="r-pending-n"></small></div>
+        <div class="card"><small>Spent</small><strong id="r-spent"></strong></div>
+        <div class="card"><small>Balance (collected − spent)</small><strong id="r-balance"></strong></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    function renderReport() {
+      const month = getMonth();
+      const paidMap = state.payments[month] ?? {};
+      const [y, m] = month.split('-').map(Number);
+      $('r-month').textContent = new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+      $('r-printed').textContent = fmtDate(todayStr());
+      $('r-user').textContent = user;
+
+      // Flats: every flat, with the dates it paid
+      const rows = $('r-flats');
+      for (const f of state.flats) {
+        const rec = paidMap[f.no];
+        const money = flatMoney(rec);
+        const status = flatStatus(money);
+        const tr = document.createElement('tr');
+        const statusTd = document.createElement('td');
+        statusTd.append(cell('span', STATUS_LABEL[status], `badge ${status}`));
+        tr.append(
+          cell('td', f.no), cell('td', f.owner || '—'), cell('td', f.phone || '—'),
+          cell('td', money.due.toLocaleString('en-IN'), 'num'),
+          cell('td', money.paid.toLocaleString('en-IN'), 'num'),
+          cell('td', money.remaining.toLocaleString('en-IN'), 'num'),
+          statusTd,
+          cell('td', rec?.items.length ? rec.items.map((i) => fmtDate(i.date)).join(', ') : '—'),
+        );
+        rows.append(tr);
+      }
+
+      // Expenditure
+      const exp = $('r-exp');
+      const list = expensesFor(month);
+      if (!list.length) {
+        const tr = document.createElement('tr');
+        const td = cell('td', 'No expenses recorded for this month.', 'empty');
+        td.colSpan = 4;
+        tr.append(td); exp.append(tr);
+      }
+      for (const e of list) {
+        const tr = document.createElement('tr');
+        tr.append(cell('td', fmtDate(e.date)), cell('td', e.category), cell('td', e.desc || '—'),
+                  cell('td', e.amount.toLocaleString('en-IN'), 'num'));
+        exp.append(tr);
+      }
+
+      // Summary
+      const s = monthSummary(month);
+      $('r-expected').textContent = rupee(s.expected);
+      $('r-collected').textContent = rupee(s.collected);
+      $('r-pending').textContent = rupee(s.pending);
+      $('r-pending-n').textContent = `${s.withDues} flat(s) with balance due`;
+      $('r-spent').textContent = rupee(s.spent);
+      $('r-balance').textContent = rupee(s.balance);
+      $('r-balance').className = s.balance >= 0 ? 'good' : 'bad';
+    }
+
+    if (user) {
+      renderReport();
+      $('app').hidden = false;
+      $('print').addEventListener('click', () => print());
+      // Open the print dialog straight away
+      setTimeout(() => print(), 300);
+    }
+  </script>
+</body>
+</html>

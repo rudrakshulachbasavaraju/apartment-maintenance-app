@@ -12,13 +12,14 @@
     <h1>🏢 Apartment Maintenance</h1>
     <div class="who">
       <span>Signed in as <strong id="name"></strong></span>
+      <a class="button" href="print.html">🖨 Print report</a>
       <button type="button" id="logout">Sign out</button>
     </div>
   </header>
   <nav class="tabs" hidden id="tabs" aria-label="Pages">
-    <a href="home.html">Monthly summary</a>
     <a href="flats.html">Flats</a>
     <a href="expenses.html" aria-current="page">Expenditure</a>
+    <a href="home.html">Monthly summary</a>
   </nav>
 
   <main hidden id="app">
@@ -55,7 +56,7 @@
 
     function render() {
       const month = monthEl.value;
-      const monthExpenses = state.expenses.filter((e) => e.date.startsWith(month));
+      const monthExpenses = expensesFor(month);
       $('exp-total').textContent = rupee(monthExpenses.reduce((s, e) => s + e.amount, 0));
 
       const exp = $('exp-rows');
@@ -66,7 +67,7 @@
         td.colSpan = 5;
         tr.append(td); exp.append(tr);
       }
-      for (const e of [...monthExpenses].sort((a, b) => a.date.localeCompare(b.date))) {
+      for (const e of monthExpenses) {
         const tr = document.createElement('tr');
         tr.append(cell('td', e.date), cell('td', e.category), cell('td', e.desc || '—'),
                   cell('td', e.amount.toLocaleString('en-IN'), 'num'));

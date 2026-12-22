@@ -7,7 +7,7 @@ if (!user) location.replace('login.html');
 
 // ---- Helpers ----
 const $ = (id) => document.getElementById(id);
-const rupee = (n) => '₹' + n.toLocaleString('en-IN');
+const rupee = (n) => (n < 0 ? '−₹' : '₹') + Math.abs(n).toLocaleString('en-IN');
 const pad = (n) => String(n).padStart(2, '0');
 const todayStr = () => {
   const d = new Date();
@@ -48,6 +48,33 @@ const flatMoney = (rec) => {
   const paid = rec ? rec.items.reduce((s, i) => s + i.amt, 0) : 0;
   return { due, paid, remaining: Math.max(0, due - paid) };
 };
+
+// 'paid' | 'partial' | 'unpaid'
+const flatStatus = ({ paid, remaining }) => remaining === 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
+const STATUS_LABEL = { paid: 'Paid', partial: 'Partial', unpaid: 'Unpaid' };
+
+// '2026-12-05' → '05 Dec 2026'. Old payments saved without a date show 'earlier'.
+function fmtDate(iso) {
+  if (!iso) return 'earlier';
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+const expensesFor = (month) =>
+  state.expenses.filter((e) => e.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
+
+// Totals for one month, used by the summary page and the print report.
+function monthSummary(month) {
+  const paidMap = state.payments[month] ?? {};
+  let collected = 0, expected = 0, withDues = 0;
+  for (const f of state.flats) {
+    const { due, paid, remaining } = flatMoney(paidMap[f.no]);
+    collected += paid; expected += due;
+    if (remaining > 0) withDues++;
+  }
+  const spent = expensesFor(month).reduce((s, e) => s + e.amount, 0);
+  return { expected, collected, pending: expected - collected, withDues, spent, balance: collected - spent };
+}
 
 // ---- Selected month: shared by all pages for this browser tab ----
 const MONTH_KEY = 'apt-month';

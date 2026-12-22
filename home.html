@@ -12,13 +12,14 @@
     <h1>🏢 Apartment Maintenance</h1>
     <div class="who">
       <span>Signed in as <strong id="name"></strong></span>
+      <a class="button" href="print.html">🖨 Print report</a>
       <button type="button" id="logout">Sign out</button>
     </div>
   </header>
   <nav class="tabs" hidden id="tabs" aria-label="Pages">
-    <a href="home.html" aria-current="page">Monthly summary</a>
     <a href="flats.html">Flats</a>
     <a href="expenses.html">Expenditure</a>
+    <a href="home.html" aria-current="page">Monthly summary</a>
   </nav>
 
   <main hidden id="app">
@@ -29,7 +30,6 @@
         <label>Maintenance per flat (₹)
           <input type="number" id="fee" min="0" step="50">
         </label>
-        <button type="button" id="print">Print</button>
       </div>
       <div class="cards" style="margin-block-start:1rem">
         <div class="card"><small>Expected</small><strong id="s-expected"></strong></div>
@@ -47,19 +47,7 @@
     $('fee').value = state.fee;
 
     function render() {
-      const month = monthEl.value;
-      const paidMap = state.payments[month] ?? {};
-      const monthExpenses = state.expenses.filter((e) => e.date.startsWith(month));
-
-      let collected = 0, expected = 0, withDues = 0;
-      for (const f of state.flats) {
-        const { due, paid, remaining } = flatMoney(paidMap[f.no]);
-        collected += paid; expected += due;
-        if (remaining > 0) withDues++;
-      }
-      const pending = expected - collected;
-      const spent = monthExpenses.reduce((s, e) => s + e.amount, 0);
-      const balance = collected - spent;
+      const { expected, collected, pending, withDues, spent, balance } = monthSummary(monthEl.value);
       $('s-expected').textContent = rupee(expected);
       $('s-collected').textContent = rupee(collected);
       $('s-pending').textContent = rupee(pending);
@@ -74,7 +62,6 @@
       if (!(v >= 0)) { e.target.value = state.fee; return; }
       state.fee = v; save(); render();
     });
-    $('print').addEventListener('click', () => print());
 
     startPage(render);
   </script>
