@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Apartment Maintenance</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#f3f4f8, #14151a);
+      --surface: light-dark(#fff, #1e2028);
+      --text: light-dark(#1a1b22, #ececf1);
+      --muted: light-dark(#5f6272, #a0a3b5);
+      --border: light-dark(#d9dbe6, #353847);
+      --accent: #5b5bf0;
+      --good: light-dark(#1b7f3b, #6fdc8c);
+      --bad: light-dark(#c62828, #ff8a80);
+      --warn: light-dark(#b26a00, #ffc46b);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.5rem;
+      background: var(--surface);
+      border-block-end: 1px solid var(--border);
+
+      h1 { margin: 0; font-size: 1.25rem; }
+      .who { display: flex; gap: 1rem; align-items: center; color: var(--muted); }
+    }
+    main { max-inline-size: 70rem; margin: 0 auto; padding: 1.5rem; display: grid; gap: 1.5rem; }
+    section {
+      background: var(--surface);
+      border-radius: 1rem;
+      padding: 1.25rem;
+      box-shadow: 0 4px 16px rgb(0 0 0 / .08);
+
+      h2 { margin: 0 0 1rem; font-size: 1.1rem; }
+    }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+    label { display: grid; gap: .25rem; font-size: .85rem; font-weight: 600; }
+    input, select, button {
+      font: inherit;
+      color: inherit;
+      padding: .45rem .6rem;
+      border: 1px solid var(--border);
+      border-radius: .5rem;
+      background: transparent;
+    }
+    input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    button { cursor: pointer; }
+    .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
+    .card {
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: .75rem;
+
+      small { color: var(--muted); display: block; }
+      strong { font-size: 1.4rem; }
+    }
+    .good { color: var(--good); }
+    .bad { color: var(--bad); }
+    .scroll { overflow-x: auto; max-block-size: 28rem; overflow-y: auto; }
+    table { inline-size: 100%; border-collapse: collapse; }
+    th, td { padding: .5rem .6rem; text-align: start; border-block-end: 1px solid var(--border); white-space: nowrap; }
+    th { position: sticky; inset-block-start: 0; background: var(--surface); font-size: .85rem; color: var(--muted); }
+    td input { inline-size: 100%; min-inline-size: 9rem; }
+    td.num, th.num { text-align: end; }
+    .badge { padding: .15rem .6rem; border-radius: 99rem; font-size: .8rem; font-weight: 600; }
+    .badge.paid { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); }
+    .badge.unpaid { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
+    .badge.partial { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+    td input:user-invalid { border-color: var(--bad); }
+    .pay { display: flex; gap: .4rem; }
+    .pay input { inline-size: 6rem; min-inline-size: 0; }
+    td details { display: inline-block; vertical-align: top; margin-inline-start: .5rem; font-size: .85rem; }
+    td details ul { margin: .25rem 0 0; padding-inline-start: 1.1rem; }
+    .empty { color: var(--muted); text-align: center; padding: 1rem; }
+    @media print {
+      header .who, form, .toolbar button, td button, th:last-child, td:last-child { display: none; }
+      body { background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+  <header hidden id="app-header">
+    <h1>🏢 Apartment Maintenance</h1>
+    <div class="who">
+      <span>Signed in as <strong id="name"></strong></span>
+      <button type="button" id="logout">Sign out</button>
+    </div>
+  </header>
+
+  <main hidden id="app">
+    <section aria-labelledby="sum-h">
+      <h2 id="sum-h">Monthly summary</h2>
+      <div class="toolbar">
+        <label>Month <input type="month" id="month"></label>
+        <label>Maintenance per flat (₹)
+          <input type="number" id="fee" min="0" step="50">
+        </label>
+        <button type="button" id="print">Print</button>
+      </div>
+      <div class="cards" style="margin-block-start:1rem">
+        <div class="card"><small>Expected</small><strong id="s-expected"></strong></div>
+        <div class="card"><small>Collected</small><strong class="good" id="s-collected"></strong></div>
+        <div class="card"><small>Pending</small><strong class="bad" id="s-pending"></strong><small id="s-pending-n"></small></div>
+        <div class="card"><small>Spent</small><strong id="s-spent"></strong></div>
+        <div class="card"><small>Balance (collected − spent)</small><strong id="s-balance"></strong></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="flats-h">
+      <h2 id="flats-h">Flats (<span id="flat-count"></span>)</h2>
+      <div class="toolbar" style="margin-block-end:1rem">
+        <label>Show
+          <select id="filter">
+            <option value="all">All flats</option>
+            <option value="unpaid">Unpaid only</option>
+            <option value="partial">Partially paid only</option>
+            <option value="paid">Paid only</option>
+          </select>
+        </label>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Flat</th><th>Owner / resident</th><th>Phone</th><th class="num">Due (₹)</th><th class="num">Paid (₹)</th><th class="num">Remaining (₹)</th><th>Status</th><th>Payment</th></tr></thead>
+          <tbody id="flat-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="exp-h">
+      <h2 id="exp-h">Expenditure</h2>
+      <form id="exp-form" class="toolbar" style="margin-block-end:1rem">
+        <label>Date <input type="date" name="date" required></label>
+        <label>Category
+          <select name="category" required>
+            <option>Security</option><option>Water</option><option>Electricity</option>
+            <option>Lift</option><option>Cleaning</option><option>Repairs</option><option>Other</option>
+          </select>
+        </label>
+        <label>Description <input type="text" name="desc" maxlength="80" placeholder="e.g. Lift servicing"></label>
+        <label>Amount (₹) <input type="number" name="amount" min="1" step="any" required></label>
+        <button class="primary" type="submit">Add expense</button>
+      </form>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Amount (₹)</th><th>Action</th></tr></thead>
+          <tbody id="exp-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ---- Auth guard ----
+    const user = sessionStorage.getItem('user');
+    if (!user) location.replace('login.html');
+    document.getElementById('name').textContent = user ?? '';
+    document.getElementById('logout').addEventListener('click', () => {
+      sessionStorage.removeItem('user');
+      location.href = 'login.html';
+    });
+
+    // ---- State (localStorage) ----
+    const KEY = 'apt-maintenance-v1';
+    const FLOORS = 5, PER_FLOOR = 8;           // 5 x 8 = 40 flats
+    const rupee = (n) => '₹' + n.toLocaleString('en-IN');
+
+    function defaults() {
+      const flats = [];
+      for (let f = 1; f <= FLOORS; f++)
+        for (let u = 1; u <= PER_FLOOR; u++) flats.push({ no: String(f * 100 + u), owner: '', phone: '' });
+      return { fee: 1000, flats, payments: {}, expenses: [] };
+    }
+    let state;
+    try { state = JSON.parse(localStorage.getItem(KEY)) ?? defaults(); } catch { state = defaults(); }
+    const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+    // Migrate older saved data: add phone, and convert "paid amount" numbers
+    // to { due, items: [{ amt, date }] } payment records.
+    for (const f of state.flats) f.phone ??= '';
+    for (const month of Object.values(state.payments))
+      for (const [no, v] of Object.entries(month))
+        if (typeof v === 'number') month[no] = { due: v, items: [{ amt: v, date: '' }] };
+
+    const todayStr = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    // Money position of one flat for a month. rec = payment record or undefined.
+    const flatMoney = (rec) => {
+      const due = rec ? rec.due : state.fee;
+      const paid = rec ? rec.items.reduce((s, i) => s + i.amt, 0) : 0;
+      return { due, paid, remaining: Math.max(0, due - paid) };
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const monthEl = $('month');
+    const todayMonth = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    };
+    monthEl.value = todayMonth();
+    $('fee').value = state.fee;
+
+    const cell = (tag, text, cls) => {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      if (cls) el.className = cls;
+      return el;
+    };
+
+    // ---- Render ----
+    function render() {
+      const month = monthEl.value;
+      const paidMap = state.payments[month] ?? {};
+      const monthExpenses = state.expenses.filter((e) => e.date.startsWith(month));
+
+      // Summary
+      let collected = 0, expected = 0, withDues = 0;
+      for (const f of state.flats) {
+        const { due, paid, remaining } = flatMoney(paidMap[f.no]);
+        collected += paid; expected += due;
+        if (remaining > 0) withDues++;
+      }
+      const pending = expected - collected;
+      const spent = monthExpenses.reduce((s, e) => s + e.amount, 0);
+      const balance = collected - spent;
+      $('s-expected').textContent = rupee(collected + pending);
+      $('s-collected').textContent = rupee(collected);
+      $('s-pending').textContent = rupee(pending);
+      $('s-pending-n').textContent = `${withDues} flat(s) with balance due`;
+      $('s-spent').textContent = rupee(spent);
+      $('s-balance').textContent = rupee(balance);
+      $('s-balance').className = balance >= 0 ? 'good' : 'bad';
+      $('flat-count').textContent = state.flats.length;
+
+      // Flats
+      const filter = $('filter').value;
+      const rows = $('flat-rows');
+      rows.replaceChildren();
+      for (const f of state.flats) {
+        const rec = paidMap[f.no];
+        const { due, paid, remaining } = flatMoney(rec);
+        const status = remaining === 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
+        if (filter !== 'all' && filter !== status) continue;
+        const tr = document.createElement('tr');
+        tr.append(cell('td', f.no));
+
+        const ownerTd = document.createElement('td');
+        const input = document.createElement('input');
+        input.value = f.owner;
+        input.placeholder = 'Name';
+        input.maxLength = 60;
+        input.setAttribute('aria-label', `Owner of flat ${f.no}`);
+        input.addEventListener('change', () => { f.owner = input.value.trim(); save(); });
+        ownerTd.append(input);
+        tr.append(ownerTd);
+
+        const phoneTd = document.createElement('td');
+        const phone = document.createElement('input');
+        phone.type = 'tel';
+        phone.inputMode = 'numeric';
+        phone.value = f.phone;
+        phone.placeholder = '10-digit mobile';
+        phone.maxLength = 10;
+        phone.pattern = '[6-9][0-9]{9}';
+        phone.title = '10-digit mobile number starting with 6, 7, 8 or 9';
+        phone.setAttribute('aria-label', `Phone of flat ${f.no}`);
+        phone.addEventListener('change', () => {
+          if (!phone.checkValidity()) { phone.reportValidity(); return; } // invalid: do not save
+          f.phone = phone.value.trim(); save();
+        });
+        phoneTd.append(phone);
+        tr.append(phoneTd);
+
+        tr.append(cell('td', due.toLocaleString('en-IN'), 'num'));
+        tr.append(cell('td', paid.toLocaleString('en-IN'), 'num'));
+        tr.append(cell('td', remaining.toLocaleString('en-IN'), 'num'));
+
+        const statusTd = document.createElement('td');
+        const label = { paid: 'Paid', partial: 'Partial', unpaid: 'Unpaid' }[status];
+        statusTd.append(cell('span', label, `badge ${status}`));
+        tr.append(statusTd);
+
+        const payTd = document.createElement('td');
+        if (remaining > 0) {
+          const form = document.createElement('form');
+          form.className = 'pay';
+          const amt = document.createElement('input');
+          amt.type = 'number';
+          amt.min = '1';
+          amt.max = String(remaining);
+          amt.step = 'any';
+          amt.required = true;
+          amt.value = remaining;
+          amt.setAttribute('aria-label', `Amount to pay for flat ${f.no}`);
+          const pay = cell('button', 'Pay');
+          pay.type = 'submit';
+          form.addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            state.payments[month] ??= {};
+            const r = (state.payments[month][f.no] ??= { due: state.fee, items: [] });
+            r.items.push({ amt: Number(amt.value), date: todayStr() });
+            save(); render();
+          });
+          form.append(amt, pay);
+          payTd.append(form);
+        }
+        if (rec?.items.length) {
+          const undo = cell('button', 'Undo last');
+          undo.type = 'button';
+          undo.addEventListener('click', () => {
+            rec.items.pop();
+            if (!rec.items.length) delete state.payments[month][f.no];
+            save(); render();
+          });
+          const det = document.createElement('details');
+          det.append(cell('summary', `History (${rec.items.length})`));
+          const ul = document.createElement('ul');
+          for (const it of rec.items) ul.append(cell('li', `₹${it.amt.toLocaleString('en-IN')} on ${it.date || 'earlier'}`));
+          det.append(ul);
+          payTd.append(undo, det);
+        }
+        tr.append(payTd);
+        rows.append(tr);
+      }
+
+      // Expenses
+      const exp = $('exp-rows');
+      exp.replaceChildren();
+      if (!monthExpenses.length) {
+        const tr = document.createElement('tr');
+        const td = cell('td', 'No expenses recorded for this month.', 'empty');
+        td.colSpan = 5;
+        tr.append(td); exp.append(tr);
+      }
+      for (const e of [...monthExpenses].sort((a, b) => a.date.localeCompare(b.date))) {
+        const tr = document.createElement('tr');
+        tr.append(cell('td', e.date), cell('td', e.category), cell('td', e.desc || '—'),
+                  cell('td', e.amount.toLocaleString('en-IN'), 'num'));
+        const td = document.createElement('td');
+        const del = cell('button', 'Delete');
+        del.type = 'button';
+        del.addEventListener('click', () => {
+          state.expenses = state.expenses.filter((x) => x.id !== e.id);
+          save(); render();
+        });
+        td.append(del); tr.append(td);
+        exp.append(tr);
+      }
+      syncExpenseDate();
+    }
+
+    // Keep the expense date inside the selected month
+    function syncExpenseDate() {
+      const month = monthEl.value;
+      const dateEl = $('exp-form').elements.date;
+      const [y, m] = month.split('-').map(Number);
+      const last = new Date(y, m, 0).getDate();
+      dateEl.min = `${month}-01`;
+      dateEl.max = `${month}-${String(last).padStart(2, '0')}`;
+      if (!dateEl.value || !dateEl.value.startsWith(month)) {
+        const today = new Date();
+        const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        dateEl.value = t.startsWith(month) ? t : `${month}-01`;
+      }
+    }
+
+    // ---- Events ----
+    monthEl.addEventListener('change', () => { if (monthEl.value) render(); else monthEl.value = todayMonth(); });
+    $('filter').addEventListener('change', render);
+    $('fee').addEventListener('change', (e) => {
+      const v = Number(e.target.value);
+      if (!(v >= 0)) { e.target.value = state.fee; return; }
+      state.fee = v; save(); render();
+    });
+    $('print').addEventListener('click', () => print());
+    $('exp-form').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(ev.currentTarget);
+      state.expenses.push({
+        id: crypto.randomUUID(),
+        date: fd.get('date'),
+        category: fd.get('category'),
+        desc: String(fd.get('desc')).trim(),
+        amount: Number(fd.get('amount')),
+      });
+      save();
+      ev.currentTarget.elements.desc.value = '';
+      ev.currentTarget.elements.amount.value = '';
+      render();
+    });
+
+    if (user) {
+      $('app-header').hidden = false;
+      $('app').hidden = false;
+      render();
+    }
+  </script>
+</body>
+</html>
