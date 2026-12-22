@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Sign in</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#f3f4f8, #14151a);
+      --surface: light-dark(#fff, #1e2028);
+      --text: light-dark(#1a1b22, #ececf1);
+      --muted: light-dark(#5f6272, #a0a3b5);
+      --border: light-dark(#cfd2de, #3a3d4d);
+      --accent: #5b5bf0;
+      --error: light-dark(#c62828, #ff8a80);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+      background: var(--bg);
+      color: var(--text);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+
+    main {
+      inline-size: min(100%, 24rem);
+      padding: 2rem;
+      background: var(--surface);
+      border-radius: 1rem;
+      box-shadow: 0 8px 30px rgb(0 0 0 / .12);
+
+      h1 { margin: 0 0 .25rem; font-size: 1.5rem; }
+      p { margin: 0 0 1.5rem; color: var(--muted); }
+    }
+
+    form { display: grid; gap: 1rem; }
+
+    label {
+      display: grid;
+      gap: .25rem;
+      font-weight: 600;
+      font-size: .9rem;
+    }
+
+    .field {
+      display: flex;
+      border: 1px solid var(--border);
+      border-radius: .5rem;
+      background: transparent;
+
+      &:focus-within {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      &:has(input:user-invalid) { border-color: var(--error); }
+
+      input {
+        flex: 1;
+        min-inline-size: 0;
+        padding: .65rem .75rem;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        outline: none;
+      }
+
+      button {
+        padding-inline: .75rem;
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font: inherit;
+        font-size: .85rem;
+        cursor: pointer;
+      }
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: .875rem;
+
+      a { color: var(--accent); }
+      label { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+    }
+
+    .submit {
+      padding: .75rem;
+      border: 0;
+      border-radius: .5rem;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+
+      &:hover { filter: brightness(1.1); }
+      &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    }
+
+    #status { min-block-size: 1.5em; margin: 0; color: var(--error); font-size: .875rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Welcome back</h1>
+    <p>Sign in to your account</p>
+
+    <form id="login" method="post" action="/login">
+      <label>
+        Username
+        <span class="field">
+          <input type="text" name="username" required minlength="3"
+                 autocomplete="username" autocapitalize="none" spellcheck="false"
+                 autofocus placeholder="your-username">
+        </span>
+      </label>
+
+      <label>
+        Password
+        <span class="field">
+          <input type="password" name="password" id="password" required minlength="8"
+                 autocomplete="current-password" placeholder="••••••••">
+          <button type="button" id="toggle" aria-controls="password" aria-pressed="false">Show</button>
+        </span>
+      </label>
+
+      <div class="row">
+        <label><input type="checkbox" name="remember"> Remember me</label>
+        <a href="/forgot-password">Forgot password?</a>
+      </div>
+
+      <p id="status" role="alert"></p>
+      <button class="submit" type="submit">Sign in</button>
+    </form>
+  </main>
+
+  <script>
+    const pw = document.getElementById('password');
+    const toggle = document.getElementById('toggle');
+    toggle.addEventListener('click', () => {
+      const show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      toggle.textContent = show ? 'Hide' : 'Show';
+      toggle.setAttribute('aria-pressed', show);
+    });
+
+    // Demo only: credentials are checked in the browser. Use a real backend for production.
+    document.getElementById('login').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const { username, password } = Object.fromEntries(new FormData(e.currentTarget));
+      if (username === 'Rajesh' && password === 'Rajesh123') {
+        sessionStorage.setItem('user', username);
+        location.href = 'home.html';
+      } else {
+        document.getElementById('status').textContent = 'Invalid username or password.';
+      }
+    });
+  </script>
+</body>
+</html>
