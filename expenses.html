@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Expenditure · Apartment Maintenance</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header hidden id="app-header">
+    <h1>🏢 Apartment Maintenance</h1>
+    <div class="who">
+      <span>Signed in as <strong id="name"></strong></span>
+      <button type="button" id="logout">Sign out</button>
+    </div>
+  </header>
+  <nav class="tabs" hidden id="tabs" aria-label="Pages">
+    <a href="home.html">Monthly summary</a>
+    <a href="flats.html">Flats</a>
+    <a href="expenses.html" aria-current="page">Expenditure</a>
+  </nav>
+
+  <main hidden id="app">
+    <section aria-labelledby="exp-h">
+      <h2 id="exp-h">Expenditure</h2>
+      <div class="toolbar" style="margin-block-end:1rem">
+        <label>Month <input type="month" id="month"></label>
+        <p style="margin:0;color:var(--muted)">Total spent this month: <strong id="exp-total"></strong></p>
+      </div>
+      <form id="exp-form" class="toolbar" style="margin-block-end:1rem">
+        <label>Date <input type="date" name="date" required></label>
+        <label>Category
+          <select name="category" required>
+            <option>Security</option><option>Water</option><option>Electricity</option>
+            <option>Lift</option><option>Cleaning</option><option>Repairs</option><option>Other</option>
+          </select>
+        </label>
+        <label>Description <input type="text" name="desc" maxlength="80" placeholder="e.g. Lift servicing"></label>
+        <label>Amount (₹) <input type="number" name="amount" min="1" step="any" required></label>
+        <button class="primary" type="submit">Add expense</button>
+      </form>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Amount (₹)</th><th>Action</th></tr></thead>
+          <tbody id="exp-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const monthEl = setupMonth(render);
+
+    function render() {
+      const month = monthEl.value;
+      const monthExpenses = state.expenses.filter((e) => e.date.startsWith(month));
+      $('exp-total').textContent = rupee(monthExpenses.reduce((s, e) => s + e.amount, 0));
+
+      const exp = $('exp-rows');
+      exp.replaceChildren();
+      if (!monthExpenses.length) {
+        const tr = document.createElement('tr');
+        const td = cell('td', 'No expenses recorded for this month.', 'empty');
+        td.colSpan = 5;
+        tr.append(td); exp.append(tr);
+      }
+      for (const e of [...monthExpenses].sort((a, b) => a.date.localeCompare(b.date))) {
+        const tr = document.createElement('tr');
+        tr.append(cell('td', e.date), cell('td', e.category), cell('td', e.desc || '—'),
+                  cell('td', e.amount.toLocaleString('en-IN'), 'num'));
+        const td = document.createElement('td');
+        const del = cell('button', 'Delete');
+        del.type = 'button';
+        del.addEventListener('click', () => {
+          state.expenses = state.expenses.filter((x) => x.id !== e.id);
+          save(); render();
+        });
+        td.append(del); tr.append(td);
+        exp.append(tr);
+      }
+      syncExpenseDate();
+    }
+
+    // Keep the expense date inside the selected month
+    function syncExpenseDate() {
+      const month = monthEl.value;
+      const dateEl = $('exp-form').elements.date;
+      const [y, m] = month.split('-').map(Number);
+      const last = new Date(y, m, 0).getDate();
+      dateEl.min = `${month}-01`;
+      dateEl.max = `${month}-${pad(last)}`;
+      if (!dateEl.value || !dateEl.value.startsWith(month)) {
+        const t = todayStr();
+        dateEl.value = t.startsWith(month) ? t : `${month}-01`;
+      }
+    }
+
+    $('exp-form').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(ev.currentTarget);
+      state.expenses.push({
+        id: crypto.randomUUID(),
+        date: fd.get('date'),
+        category: fd.get('category'),
+        desc: String(fd.get('desc')).trim(),
+        amount: Number(fd.get('amount')),
+      });
+      save();
+      ev.currentTarget.elements.desc.value = '';
+      ev.currentTarget.elements.amount.value = '';
+      render();
+    });
+
+    startPage(render);
+  </script>
+</body>
+</html>
