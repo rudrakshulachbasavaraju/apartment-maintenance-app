@@ -137,7 +137,7 @@
 
       <div class="row">
         <label><input type="checkbox" name="remember"> Remember me</label>
-        <a href="/forgot-password">Forgot password?</a>
+        <a href="forgot-password.html">Forgot password?</a>
       </div>
 
       <p id="status" role="alert"></p>
@@ -145,6 +145,7 @@
     </form>
   </main>
 
+  <script src="users.js"></script>
   <script>
     const pw = document.getElementById('password');
     const toggle = document.getElementById('toggle');
@@ -156,11 +157,13 @@
     });
 
     // Demo only: credentials are checked in the browser. Use a real backend for production.
-    document.getElementById('login').addEventListener('submit', (e) => {
+    document.getElementById('login').addEventListener('submit', async (e) => {
       e.preventDefault();
       const { username, password } = Object.fromEntries(new FormData(e.currentTarget));
-      if (username === 'Rajesh' && password === 'Rajesh123') {
-        sessionStorage.setItem('user', username);
+      const account = await Users.signIn(username, password);
+      if (account) {
+        sessionStorage.setItem('user', account.username);
+        sessionStorage.setItem('role', account.role);
         location.href = 'home.html';
       } else {
         document.getElementById('status').textContent = 'Invalid username or password.';

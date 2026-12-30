@@ -99,8 +99,14 @@ function startPage(render) {
   $('name').textContent = user;
   $('logout').addEventListener('click', () => {
     sessionStorage.removeItem('user');
+    sessionStorage.removeItem('role');
     location.href = 'login.html';
   });
+  if (sessionStorage.getItem('role') === 'admin') {
+    const link = cell('a', '👥 Users', 'button');
+    link.href = 'users.html';
+    $('logout').before(link);
+  }
   $('app-header').hidden = false;
   $('tabs').hidden = false;
   $('app').hidden = false;

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Users · Apartment Maintenance</title>
+  <link rel="stylesheet" href="app.css">
+  <style>
+    textarea {
+      inline-size: 100%; min-block-size: 12rem; padding: .6rem; resize: vertical;
+      font: .9rem/1.5 ui-monospace, monospace; color: inherit; background: transparent;
+      border: 1px solid var(--border); border-radius: .5rem;
+    }
+    textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    main { grid-template-columns: minmax(0, 1fr); } /* wide tables scroll inside their box on phones */
+    #file { max-inline-size: 100%; }
+    .hint { margin: 0 0 1rem; color: var(--muted); }
+    #create-form { display: grid; gap: 1rem; }
+    #count { margin: 0; }
+    #errors { margin: 0; color: var(--bad); }
+    #errors:empty { display: none; }
+    #created td { font-family: ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <header hidden id="app-header">
+    <h1>🏢 Apartment Maintenance</h1>
+    <div class="who">
+      <span>Signed in as <strong id="name"></strong></span>
+      <a class="button" href="print.html">🖨 Print report</a>
+      <button type="button" id="logout">Sign out</button>
+    </div>
+  </header>
+  <nav class="tabs" hidden id="tabs" aria-label="Pages">
+    <a href="flats.html">Flats</a>
+    <a href="expenses.html">Expenditure</a>
+    <a href="home.html">Monthly summary</a>
+  </nav>
+
+  <main hidden id="app">
+    <section aria-labelledby="create-h">
+      <h2 id="create-h">Create users</h2>
+      <p class="hint">One user per line: <strong>username, full name, flat, password</strong>.
+        Flat and password are optional; an empty password is generated for you.
+        You can paste rows from Excel or choose a CSV file, up to 200 users at a time.</p>
+      <form id="create-form">
+        <label>User list
+          <textarea id="list" required spellcheck="false" placeholder="anita.101, Anita Rao, 101&#10;vikram.102, Vikram Shah, 102, MyPassword9"></textarea>
+        </label>
+        <div class="toolbar">
+          <label>Or choose a CSV file <input type="file" id="file" accept=".csv,.txt"></label>
+          <button class="primary" type="submit" id="create">Create users</button>
+          <p id="count" role="status"></p>
+        </div>
+        <ul id="errors" role="alert"></ul>
+      </form>
+    </section>
+
+    <section id="created" aria-labelledby="created-h" hidden>
+      <h2 id="created-h" tabindex="-1"></h2>
+      <p class="hint"><strong>Download these now.</strong> Passwords and recovery codes can't be shown again after you leave this page.</p>
+      <div class="toolbar" style="margin-block-end:1rem">
+        <button class="primary" type="button" id="download">Download login details (CSV)</button>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Username</th><th>Full name</th><th>Flat</th><th>Password</th><th>Recovery code</th></tr></thead>
+          <tbody id="created-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="users-h">
+      <h2 id="users-h">All users (<span id="user-count"></span>)</h2>
+      <p class="hint" id="code-message" role="status"></p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Username</th><th>Full name</th><th>Flat</th><th>Role</th><th>Action</th></tr></thead>
+          <tbody id="user-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script src="users.js"></script>
+  <script>
+    const isAdmin = sessionStorage.getItem('role') === 'admin';
+    if (user && !isAdmin) location.replace('home.html');
+
+    const flatNumbers = state.flats.map((f) => f.no);
+    let created = [];
+
+    function render() {
+      const users = Users.load();
+      $('user-count').textContent = users.length;
+      $('user-rows').replaceChildren(...users.map((u) => {
+        const tr = document.createElement('tr');
+        tr.append(cell('td', u.username), cell('td', u.name), cell('td', u.flat || '—'),
+                  cell('td', u.role === 'admin' ? 'Admin' : 'Member'));
+        const td = document.createElement('td');
+        const code = cell('button', 'New recovery code');
+        code.type = 'button';
+        code.setAttribute('aria-label', `New recovery code for ${u.username}`);
+        code.addEventListener('click', async () => {
+          const value = await Users.issueCode(u.username);
+          $('code-message').textContent = value
+            ? `New recovery code for ${u.username}: ${value} (shown only once)`
+            : `${u.username} no longer exists.`;
+        });
+        td.append(code);
+        if (u.role !== 'admin') {
+          const del = cell('button', 'Delete');
+          del.type = 'button';
+          del.style.marginInlineStart = '.5rem';
+          del.setAttribute('aria-label', `Delete ${u.username}`);
+          del.addEventListener('click', () => {
+            if (!confirm(`Delete the login for ${u.username}?`)) return;
+            Users.remove(u.username);
+            render();
+          });
+          td.append(del);
+        }
+        tr.append(td);
+        return tr;
+      }));
+    }
+
+    function showCount() {
+      const { rows } = Users.parse($('list').value, flatNumbers);
+      $('count').textContent = rows.length ? `${rows.length} user(s) in the list` : '';
+    }
+    const showErrors = (errors) => $('errors').replaceChildren(...errors.map((e) => cell('li', e)));
+
+    $('list').addEventListener('input', showCount);
+    $('file').addEventListener('change', async () => {
+      const [file] = $('file').files;
+      if (!file) return;
+      $('list').value = await file.text();
+      showErrors([]);
+      showCount();
+    });
+
+    $('create-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { rows, errors } = Users.parse($('list').value, flatNumbers);
+      if (!rows.length) errors.push('Add at least one user.');
+      if (errors.length) { showErrors(['No users were created. Please fix these lines:', ...errors]); return; }
+      showErrors([]);
+      $('create').disabled = true;
+      $('count').textContent = `Creating ${rows.length} user(s)…`;
+      try {
+        created = await Users.createMany(rows);
+        $('created-rows').replaceChildren(...created.map((u) => {
+          const tr = document.createElement('tr');
+          tr.append(...[u.username, u.name, u.flat || '—', u.password, u.code].map((v) => cell('td', v)));
+          return tr;
+        }));
+        $('created-h').textContent = `${created.length} user(s) created`;
+        $('created').hidden = false;
+        $('create-form').reset();
+        render();
+        $('created-h').focus();
+      } catch (err) {
+        showErrors([`No users were created. ${err.message}`]);
+      } finally {
+        $('create').disabled = false;
+        showCount();
+      }
+    });
+
+    $('download').addEventListener('click', () => {
+      // A leading ' stops Excel from running text such as =1+1 as a formula
+      const safe = (v) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+      const lines = [['Username', 'Full name', 'Flat', 'Password', 'Recovery code'],
+        ...created.map((u) => [u.username, u.name, u.flat, u.password, u.code])];
+      const csv = '\uFEFF' + lines.map((l) => l.map(safe).join(',')).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = 'login-details.csv';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+
+    if (isAdmin) startPage(render);
+  </script>
+</body>
+</html>
