@@ -13,8 +13,8 @@ test('members can view everything but change nothing', async ({ homePage, flatsP
   await flatsPage.goto();
   await page.getByLabel('Owner of flat 101').fill('Anita Rao');
   await page.getByLabel('Phone of flat 101').fill('9876543210');
-  await flatsPage.pay('101', 400);
-  await expect(flatsPage.status('101')).toHaveText('Partial');
+  await flatsPage.pay('101');
+  await expect(flatsPage.status('101')).toHaveText('Paid');
   await page.goto('/expenses.html');
   await page.getByLabel('Amount (₹)').fill('250');
   await page.getByRole('button', { name: 'Add expense' }).click();
@@ -26,7 +26,7 @@ test('members can view everything but change nothing', async ({ homePage, flatsP
 
   await signInAs(page, 'anita');
   await expect(page.getByText('View only')).toBeVisible();
-  await expect(homePage.collected).toHaveText('₹400');
+  await expect(homePage.collected).toHaveText('₹1,000');
   const fee = page.getByLabel('Maintenance per flat (₹)');
   await expect(fee).toHaveValue('1000');
   await expect(fee).toBeDisabled();

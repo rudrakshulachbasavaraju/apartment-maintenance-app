@@ -51,7 +51,7 @@ const flatMoney = (rec) => {
   return { due, paid, remaining: Math.max(0, due - paid) };
 };
 
-// 'paid' | 'partial' | 'unpaid'
+// 'paid' | 'partial' | 'unpaid'. New payments are always in full; 'partial' is only for older records.
 const flatStatus = ({ paid, remaining }) => remaining === 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
 const STATUS_LABEL = { paid: 'Paid', partial: 'Partial', unpaid: 'Unpaid' };
 
@@ -65,6 +65,16 @@ function fmtDate(iso) {
 const expensesFor = (month) =>
   state.expenses.filter((e) => e.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
 
+// Money left over from every month before this one: plus or minus.
+function previousBalance(month) {
+  let total = 0;
+  for (const [m, flats] of Object.entries(state.payments))
+    if (m < month) for (const rec of Object.values(flats)) total += flatMoney(rec).paid;
+  for (const e of state.expenses)
+    if (e.date.slice(0, 7) < month) total -= e.amount;
+  return total;
+}
+
 // Totals for one month, used by the summary page and the print report.
 function monthSummary(month) {
   const paidMap = state.payments[month] ?? {};
@@ -75,7 +85,8 @@ function monthSummary(month) {
     if (remaining > 0) withDues++;
   }
   const spent = expensesFor(month).reduce((s, e) => s + e.amount, 0);
-  return { expected, collected, pending: expected - collected, withDues, spent, balance: collected - spent };
+  const previous = previousBalance(month);
+  return { expected, collected, pending: expected - collected, withDues, spent, previous, balance: previous + collected - spent };
 }
 
 // ---- Selected month: shared by all pages for this browser tab ----

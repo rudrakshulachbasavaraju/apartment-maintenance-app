@@ -28,12 +28,8 @@ class FlatsPage {
         return this.flatRow(flatNumber).locator('.paid-on');
     }
 
-    // amount and date are optional: leave them out to pay the full amount today.
-    // date is 'YYYY-MM-DD', e.g. '2026-12-05'
-    async pay(flatNumber, amount, date) {
-        if (amount !== undefined) {
-            await this.page.getByLabel(`Amount to pay for flat ${flatNumber}`).fill(String(amount));
-        }
+    // Pays the full amount due. date is optional ('YYYY-MM-DD', e.g. '2026-12-05'): leave it out to pay today.
+    async pay(flatNumber, date) {
         if (date !== undefined) {
             await this.page.getByLabel(`Payment date for flat ${flatNumber}`).fill(date);
         }

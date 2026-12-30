@@ -19,8 +19,8 @@
       section { box-shadow: none; padding: 0; }
       .card { border-color: #999; padding: .5rem .75rem; }
       .card strong { font-size: 1.1rem; }
-      /* all five summary cards on one row, kept together on one page */
-      .cards { grid-template-columns: repeat(5, 1fr); gap: .5rem; }
+      /* all six summary cards on one row, kept together on one page */
+      .cards { grid-template-columns: repeat(6, 1fr); gap: .5rem; }
       .report section:last-child { break-inside: avoid; }
       .report th, .report td { padding: .2rem .5rem; }
       .badge { padding: 0; }
@@ -64,7 +64,8 @@
         <div class="card"><small>Collected</small><strong class="good" id="r-collected"></strong></div>
         <div class="card"><small>Pending</small><strong class="bad" id="r-pending"></strong><small id="r-pending-n"></small></div>
         <div class="card"><small>Spent</small><strong id="r-spent"></strong></div>
-        <div class="card"><small>Balance (collected − spent)</small><strong id="r-balance"></strong></div>
+        <div class="card"><small>Previous balance</small><strong id="r-previous"></strong><small>from earlier months</small></div>
+        <div class="card"><small>Balance (previous + collected − spent)</small><strong id="r-balance"></strong></div>
       </div>
     </section>
   </main>
@@ -122,6 +123,8 @@
       $('r-pending').textContent = rupee(s.pending);
       $('r-pending-n').textContent = `${s.withDues} flat(s) with balance due`;
       $('r-spent').textContent = rupee(s.spent);
+      $('r-previous').textContent = rupee(s.previous);
+      $('r-previous').className = s.previous >= 0 ? 'good' : 'bad';
       $('r-balance').textContent = rupee(s.balance);
       $('r-balance').className = s.balance >= 0 ? 'good' : 'bad';
     }

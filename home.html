@@ -36,7 +36,8 @@
         <div class="card"><small>Collected</small><strong class="good" id="s-collected"></strong></div>
         <div class="card"><small>Pending</small><strong class="bad" id="s-pending"></strong><small id="s-pending-n"></small></div>
         <div class="card"><small>Spent</small><strong id="s-spent"></strong></div>
-        <div class="card"><small>Balance (collected − spent)</small><strong id="s-balance"></strong></div>
+        <div class="card"><small>Previous balance</small><strong id="s-previous"></strong><small>from earlier months</small></div>
+        <div class="card"><small>Balance (previous + collected − spent)</small><strong id="s-balance"></strong></div>
       </div>
     </section>
   </main>
@@ -48,12 +49,14 @@
     $('fee').disabled = !isAdmin;
 
     function render() {
-      const { expected, collected, pending, withDues, spent, balance } = monthSummary(monthEl.value);
+      const { expected, collected, pending, withDues, spent, previous, balance } = monthSummary(monthEl.value);
       $('s-expected').textContent = rupee(expected);
       $('s-collected').textContent = rupee(collected);
       $('s-pending').textContent = rupee(pending);
       $('s-pending-n').textContent = `${withDues} flat(s) with balance due`;
       $('s-spent').textContent = rupee(spent);
+      $('s-previous').textContent = rupee(previous);
+      $('s-previous').className = previous >= 0 ? 'good' : 'bad';
       $('s-balance').textContent = rupee(balance);
       $('s-balance').className = balance >= 0 ? 'good' : 'bad';
     }

@@ -31,7 +31,6 @@
           <select id="filter">
             <option value="all">All flats</option>
             <option value="unpaid">Unpaid only</option>
-            <option value="partial">Partially paid only</option>
             <option value="paid">Paid only</option>
           </select>
         </label>
@@ -61,7 +60,8 @@
         const rec = paidMap[f.no];
         const { due, paid, remaining } = flatMoney(rec);
         const status = flatStatus({ paid, remaining });
-        if (filter !== 'all' && filter !== status) continue;
+        // "Unpaid only" includes older part payments that still have money due
+        if (filter !== 'all' && (filter === 'paid') !== (status === 'paid')) continue;
         const tr = document.createElement('tr');
         tr.append(cell('td', f.no));
 
@@ -108,14 +108,6 @@
         if (isAdmin && remaining > 0) {
           const form = document.createElement('form');
           form.className = 'pay';
-          const amt = document.createElement('input');
-          amt.type = 'number';
-          amt.min = '1';
-          amt.max = String(remaining);
-          amt.step = 'any';
-          amt.required = true;
-          amt.value = remaining;
-          amt.setAttribute('aria-label', `Amount to pay for flat ${f.no}`);
           const date = document.createElement('input');
           date.type = 'date';
           date.required = true;
@@ -128,10 +120,10 @@
             ev.preventDefault();
             state.payments[month] ??= {};
             const r = (state.payments[month][f.no] ??= { due: state.fee, items: [] });
-            r.items.push({ amt: Number(amt.value), date: date.value });
+            r.items.push({ amt: remaining, date: date.value }); // always the full amount due
             save(); render();
           });
-          form.append(amt, date, pay);
+          form.append(date, pay);
           payTd.append(form);
         }
         if (rec?.items.length) {
