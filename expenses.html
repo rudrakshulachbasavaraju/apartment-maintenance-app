@@ -43,7 +43,7 @@
       </form>
       <div class="scroll">
         <table>
-          <thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Amount (₹)</th><th>Action</th></tr></thead>
+          <thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Amount (₹)</th><th id="exp-action">Action</th></tr></thead>
           <tbody id="exp-rows"></tbody>
         </table>
       </div>
@@ -53,6 +53,8 @@
   <script src="app.js"></script>
   <script>
     const monthEl = setupMonth(render);
+    $('exp-form').hidden = !isAdmin;
+    $('exp-action').hidden = !isAdmin;
 
     function render() {
       const month = monthEl.value;
@@ -78,7 +80,7 @@
           state.expenses = state.expenses.filter((x) => x.id !== e.id);
           save(); render();
         });
-        td.append(del); tr.append(td);
+        td.append(del); td.hidden = !isAdmin; tr.append(td);
         exp.append(tr);
       }
       syncExpenseDate();

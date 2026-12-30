@@ -72,7 +72,7 @@
         input.maxLength = 60;
         input.setAttribute('aria-label', `Owner of flat ${f.no}`);
         input.addEventListener('change', () => { f.owner = input.value.trim(); save(); });
-        ownerTd.append(input);
+        ownerTd.append(isAdmin ? input : f.owner || '—');
         tr.append(ownerTd);
 
         const phoneTd = document.createElement('td');
@@ -89,7 +89,7 @@
           if (!phone.checkValidity()) { phone.reportValidity(); return; } // invalid: do not save
           f.phone = phone.value.trim(); save();
         });
-        phoneTd.append(phone);
+        phoneTd.append(isAdmin ? phone : f.phone || '—');
         tr.append(phoneTd);
 
         tr.append(cell('td', due.toLocaleString('en-IN'), 'num'));
@@ -105,7 +105,7 @@
         tr.append(cell('td', lastPay ? fmtDate(lastPay.date) : '—', 'paid-on'));
 
         const payTd = document.createElement('td');
-        if (remaining > 0) {
+        if (isAdmin && remaining > 0) {
           const form = document.createElement('form');
           form.className = 'pay';
           const amt = document.createElement('input');
@@ -147,7 +147,8 @@
           const ul = document.createElement('ul');
           for (const it of rec.items) ul.append(cell('li', `₹${it.amt.toLocaleString('en-IN')} on ${fmtDate(it.date)}`));
           det.append(ul);
-          payTd.append(undo, det);
+          if (isAdmin) payTd.append(undo);
+          payTd.append(det);
         }
         tr.append(payTd);
         rows.append(tr);

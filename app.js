@@ -4,6 +4,8 @@
 // ---- Auth guard ----
 const user = sessionStorage.getItem('user');
 if (!user) location.replace('login.html');
+// Only admins can change data. Members can view and print.
+const isAdmin = sessionStorage.getItem('role') === 'admin';
 
 // ---- Helpers ----
 const $ = (id) => document.getElementById(id);
@@ -33,7 +35,7 @@ function defaults() {
 }
 let state;
 try { state = JSON.parse(localStorage.getItem(KEY)) ?? defaults(); } catch { state = defaults(); }
-const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+const save = () => { if (isAdmin) localStorage.setItem(KEY, JSON.stringify(state)); };
 
 // Migrate older saved data: add phone, and convert "paid amount" numbers
 // to { due, items: [{ amt, date }] } payment records.
@@ -102,10 +104,12 @@ function startPage(render) {
     sessionStorage.removeItem('role');
     location.href = 'login.html';
   });
-  if (sessionStorage.getItem('role') === 'admin') {
+  if (isAdmin) {
     const link = cell('a', '👥 Users', 'button');
     link.href = 'users.html';
     $('logout').before(link);
+  } else {
+    $('logout').before(cell('span', 'View only', 'badge partial'));
   }
   $('app-header').hidden = false;
   $('tabs').hidden = false;

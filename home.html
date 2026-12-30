@@ -45,6 +45,7 @@
   <script>
     const monthEl = setupMonth(render);
     $('fee').value = state.fee;
+    $('fee').disabled = !isAdmin;
 
     function render() {
       const { expected, collected, pending, withDues, spent, balance } = monthSummary(monthEl.value);

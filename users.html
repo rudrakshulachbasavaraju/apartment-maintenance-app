@@ -43,7 +43,8 @@
       <h2 id="create-h">Create users</h2>
       <p class="hint">One user per line: <strong>username, full name, flat, password</strong>.
         Flat and password are optional; an empty password is generated for you.
-        You can paste rows from Excel or choose a CSV file, up to 200 users at a time.</p>
+        You can paste rows from Excel or choose a CSV file, up to 200 users at a time.
+        New users are members, who can only view. To let someone make changes, use <strong>Make admin</strong> in the list below.</p>
       <form id="create-form">
         <label>User list
           <textarea id="list" required spellcheck="false" placeholder="anita.101, Anita Rao, 101&#10;vikram.102, Vikram Shah, 102, MyPassword9"></textarea>
@@ -86,7 +87,6 @@
   <script src="app.js"></script>
   <script src="users.js"></script>
   <script>
-    const isAdmin = sessionStorage.getItem('role') === 'admin';
     if (user && !isAdmin) location.replace('home.html');
 
     const flatNumbers = state.flats.map((f) => f.no);
@@ -110,6 +110,22 @@
             : `${u.username} no longer exists.`;
         });
         td.append(code);
+        // Nobody can change their own role, or the main admin's
+        if (!Users.isMainAdmin(u.username) && u.username !== user) {
+          const makeAdmin = u.role !== 'admin';
+          const role = cell('button', makeAdmin ? 'Make admin' : 'Make member');
+          role.type = 'button';
+          role.style.marginInlineStart = '.5rem';
+          role.setAttribute('aria-label', `${role.textContent}: ${u.username}`);
+          role.addEventListener('click', () => {
+            if (!confirm(makeAdmin
+              ? `Make ${u.username} an admin? They can change all details and manage users.`
+              : `Make ${u.username} a member? They will only be able to view details.`)) return;
+            Users.setRole(u.username, makeAdmin ? 'admin' : 'member');
+            render();
+          });
+          td.append(role);
+        }
         if (u.role !== 'admin') {
           const del = cell('button', 'Delete');
           del.type = 'button';

@@ -130,5 +130,17 @@ const Users = (() => {
   const remove = (username) =>
     store(load().filter((u) => u.role === 'admin' || !same(u.username, username)));
 
-  return { load, signIn, issueCode, resetPassword, parse, createMany, remove };
+  // The main admin (Rajesh) always stays an admin, so the app can't be left without one.
+  const isMainAdmin = (username) => same(username, ADMIN.username);
+
+  function setRole(username, role) {
+    if (isMainAdmin(username)) return;
+    const list = load();
+    const u = find(list, username);
+    if (!u) return;
+    u.role = role;
+    store(list);
+  }
+
+  return { load, signIn, issueCode, resetPassword, parse, createMany, remove, isMainAdmin, setRole };
 })();
